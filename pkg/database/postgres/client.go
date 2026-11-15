@@ -26,6 +26,10 @@ type Config struct {
 	MaxConnIdleTime time.Duration
 	MaxConnLifetime time.Duration
 	QueryExecMode   string
+
+	// PrepareConn runs every time a connection is acquired from the pool, with the context of the query that
+	// acquires it. Same contract as pgxpool.Config.PrepareConn.
+	PrepareConn func(context.Context, *pgx.Conn) (bool, error)
 }
 
 type Client struct {
@@ -110,6 +114,10 @@ func (c *Client) Connect(ctx context.Context) error {
 			return err
 		}
 		poolConfig.ConnConfig.DefaultQueryExecMode = mode
+	}
+
+	if c.cfg.PrepareConn != nil {
+		poolConfig.PrepareConn = c.cfg.PrepareConn
 	}
 
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
